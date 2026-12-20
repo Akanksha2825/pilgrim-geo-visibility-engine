@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "ResearchRun": {
+      "title": "ResearchRun",
+      "description": "A brand GEO visibility research run owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "brandName": { "type": "string", "description": "Target brand name." },
+        "websiteUrl": { "type": "string", "description": "Brand website URL." },
+        "industry": { "type": "string", "description": "Industry or category." },
+        "targetMarket": { "type": "string", "description": "Target market segment." },
+        "country": { "type": "string", "description": "Primary country." },
+        "competitors": { "type": "array", "description": "Competitor brand names (max 20)." },
+        "targetKeywords": { "type": "array", "description": "Target keywords (max 30)." },
+        "customQuestions": { "type": "array", "description": "User-entered research questions (max 30)." },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "running", "completed", "failed", "sample"]
+        },
+        "summary": { "type": "string", "description": "AI-generated executive summary." },
+        "visibilityScore": { "type": "number", "description": "Composite proxy visibility score 0..100." },
+        "shareOfVoice": { "type": "number", "description": "Share of voice percentage 0..100." },
+        "brandMentions": { "type": "integer", "description": "Brand mention count in retrieved evidence." },
+        "competitorMentions": { "type": "integer", "description": "Combined competitor mention count." },
+        "sourceCount": { "type": "integer", "description": "Normalized unique source signal count." },
+        "questionCount": { "type": "integer", "description": "Total research questions in run." },
+        "avgSentimentScore": { "type": "number", "description": "Mean sentiment score -1..1." },
+        "sourceDiversityScore": { "type": "number", "description": "Domain diversity score 0..100." },
+        "contentGaps": { "type": "array", "description": "Identified content gaps (max 20)." },
+        "geoRecommendations": { "type": "array", "description": "GEO improvement recommendations (max 20)." },
+        "sampleData": { "type": "boolean", "description": "True when clearly labeled demonstration data." },
+        "dataSourceNote": { "type": "string", "description": "Provenance disclosure note." },
+        "errorMessage": { "type": "string", "description": "Optional failure description." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "brandName", "industry", "status", "visibilityScore", "shareOfVoice", "brandMentions", "competitorMentions", "sourceCount", "questionCount", "avgSentimentScore", "sourceDiversityScore", "sampleData", "createdAt", "updatedAt"]
+    },
+    "Brand": {
+      "title": "Brand",
+      "description": "Evaluated target brand metrics linked to a research run.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "runId": { "type": "string" },
+        "name": { "type": "string" },
+        "websiteUrl": { "type": "string" },
+        "industry": { "type": "string" },
+        "targetMarket": { "type": "string" },
+        "country": { "type": "string" },
+        "mentionCount": { "type": "integer" },
+        "shareOfVoice": { "type": "number" },
+        "sourceCoverage": { "type": "integer" },
+        "sentimentScore": { "type": "number" },
+        "strongestTopics": { "type": "array" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "runId", "name", "mentionCount", "shareOfVoice", "sourceCoverage", "sentimentScore", "sampleData", "createdAt", "updatedAt"]
+    },
+    "Competitor": {
+      "title": "Competitor",
+      "description": "Competitor visibility metrics and content opportunities linked to a run.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "runId": { "type": "string" },
+        "name": { "type": "string" },
+        "mentionCount": { "type": "integer" },
+        "shareOfVoice": { "type": "number" },
+        "sourceCoverage": { "type": "integer" },
+        "sentimentScore": { "type": "number" },
+        "strongestTopics": { "type": "array" },
+        "contentOpportunities": { "type": "array" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "runId", "name", "mentionCount", "shareOfVoice", "sourceCoverage", "sentimentScore", "sampleData", "createdAt", "updatedAt"]
+    },
+    "ResearchQuestion": {
+      "title": "ResearchQuestion",
+      "description": "AI-generated or user-authored search question grouped by intent.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "runId": { "type": "string" },
+        "questionText": { "type": "string" },
+        "searchIntent": {
+          "type": "string",
+          "enum": ["informational", "commercial", "comparison", "transactional", "navigational"]
+        },
+        "topicCategory": { "type": "string" },
+        "targetBrand": { "type": "string" },
+        "competitorRefs": { "type": "array" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "analyzed", "gap_identified", "addressed"]
+        },
+        "evidenceSummary": { "type": "string" },
+        "evidenceCount": { "type": "integer" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "runId", "questionText", "searchIntent", "topicCategory", "targetBrand", "status", "evidenceCount", "sampleData", "createdAt", "updatedAt"]
+    },
+    "SourceSignal": {
+      "title": "SourceSignal",
+      "description": "External public news/web coverage retrieved from GDELT DOC API or labeled sample data.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "runId": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "domain": { "type": "string" },
+        "publishedAt": { "type": "string" },
+        "provider": { "type": "string", "enum": ["gdelt", "sample_demo"] },
+        "language": { "type": "string" },
+        "sourceCountry": { "type": "string" },
+        "brandMentioned": { "type": "boolean" },
+        "mentionedCompetitors": { "type": "array" },
+        "relevanceScore": { "type": "number" },
+        "sentiment": { "type": "string", "enum": ["positive", "neutral", "negative"] },
+        "sentimentScore": { "type": "number" },
+        "analysisNote": { "type": "string" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "runId", "title", "url", "domain", "provider", "brandMentioned", "relevanceScore", "sentiment", "sentimentScore", "sampleData", "createdAt", "updatedAt"]
+    },
+    "VisibilityObservation": {
+      "title": "VisibilityObservation",
+      "description": "Point-in-time GEO proxy visibility snapshot for trend analysis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "runId": { "type": "string" },
+        "label": { "type": "string" },
+        "brandName": { "type": "string" },
+        "visibilityScore": { "type": "number" },
+        "shareOfVoice": { "type": "number" },
+        "brandMentions": { "type": "integer" },
+        "competitorMentions": { "type": "integer" },
+        "sourceCount": { "type": "integer" },
+        "sentimentScore": { "type": "number" },
+        "sourceDiversity": { "type": "number" },
+        "topCompetitorName": { "type": "string" },
+        "topCompetitorSov": { "type": "number" },
+        "methodologyVersion": { "type": "string" },
+        "sampleData": { "type": "boolean" },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "runId", "label", "brandName", "visibilityScore", "shareOfVoice", "brandMentions", "competitorMentions", "sourceCount", "sentimentScore", "sourceDiversity", "methodologyVersion", "sampleData", "observedAt", "createdAt", "updatedAt"]
+    },
+    "ContentDraft": {
+      "title": "ContentDraft",
+      "description": "AI-generated SEO/GEO content recommendation draft clearly labeled as AI output.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "runId": { "type": "string" },
+        "draftType": { "type": "string", "enum": ["seo_geo_article", "faq", "authoritative_guide"] },
+        "title": { "type": "string" },
+        "targetKeyword": { "type": "string" },
+        "searchIntent": { "type": "string" },
+        "outline": { "type": "array" },
+        "bodyMarkdown": { "type": "string" },
+        "recommendedSourceUrls": { "type": "array" },
+        "aiDisclosure": { "type": "string" },
+        "sampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "runId", "draftType", "title", "targetKeyword", "searchIntent", "bodyMarkdown", "aiDisclosure", "sampleData", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/research_runs/{runId}": {
+      "schema": { "$ref": "#/entities/ResearchRun" },
+      "description": "Root-level user-isolated research run records."
+    },
+    "/brands/{brandId}": {
+      "schema": { "$ref": "#/entities/Brand" },
+      "description": "Root-level user-isolated target brand records."
+    },
+    "/competitors/{competitorId}": {
+      "schema": { "$ref": "#/entities/Competitor" },
+      "description": "Root-level user-isolated competitor benchmark records."
+    },
+    "/research_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/ResearchQuestion" },
+      "description": "Root-level user-isolated generated and edited research questions."
+    },
+    "/source_signals/{signalId}": {
+      "schema": { "$ref": "#/entities/SourceSignal" },
+      "description": "Root-level user-isolated external GDELT and labeled sample source signals."
+    },
+    "/visibility_observations/{observationId}": {
+      "schema": { "$ref": "#/entities/VisibilityObservation" },
+      "description": "Root-level user-isolated visibility trend observations."
+    },
+    "/content_drafts/{draftId}": {
+      "schema": { "$ref": "#/entities/ContentDraft" },
+      "description": "Root-level user-isolated AI content recommendation drafts."
+    }
+  }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-pilgrimg-ef3a39ef-449d-4d82-81d9-9a55df644e0a</string>
+    <string name="recaptcha_site_key" translatable="false">6Lf3kEwuAAAAAJ3gaK3R9WNg_sqnwp7Rr5aNjwUO</string>
+</resources>

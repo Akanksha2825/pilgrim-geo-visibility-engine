@@ -1,0 +1,400 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || isStr(data[key], 0, maxLen);
+    }
+
+    function isStrList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isOptStrList(data, key, maxItems) {
+      return !(key in data) || isStrList(data[key], maxItems);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidResearchRun(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isStr(data.brandName, 1, 120) &&
+        isOptStr(data, 'websiteUrl', 500) &&
+        isStr(data.industry, 1, 120) &&
+        isOptStr(data, 'targetMarket', 200) &&
+        isOptStr(data, 'country', 100) &&
+        isOptStrList(data, 'competitors', 20) &&
+        isOptStrList(data, 'targetKeywords', 30) &&
+        isOptStrList(data, 'customQuestions', 30) &&
+        data.status in ['pending', 'running', 'completed', 'failed', 'sample'] &&
+        isOptStr(data, 'summary', 4000) &&
+        isValidNumberRange(data.visibilityScore, 0, 100) &&
+        isValidNumberRange(data.shareOfVoice, 0, 100) &&
+        data.brandMentions is int && data.brandMentions >= 0 && data.brandMentions <= 100000 &&
+        data.competitorMentions is int && data.competitorMentions >= 0 && data.competitorMentions <= 100000 &&
+        data.sourceCount is int && data.sourceCount >= 0 && data.sourceCount <= 10000 &&
+        data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 10000 &&
+        isValidNumberRange(data.avgSentimentScore, -1, 1) &&
+        isValidNumberRange(data.sourceDiversityScore, 0, 100) &&
+        isOptStrList(data, 'contentGaps', 20) &&
+        isOptStrList(data, 'geoRecommendations', 20) &&
+        data.sampleData is bool &&
+        isOptStr(data, 'dataSourceNote', 1000) &&
+        isOptStr(data, 'errorMessage', 1000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBrand(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.runId) &&
+        isStr(data.name, 1, 120) &&
+        isOptStr(data, 'websiteUrl', 500) &&
+        isOptStr(data, 'industry', 120) &&
+        isOptStr(data, 'targetMarket', 200) &&
+        isOptStr(data, 'country', 100) &&
+        data.mentionCount is int && data.mentionCount >= 0 && data.mentionCount <= 100000 &&
+        isValidNumberRange(data.shareOfVoice, 0, 100) &&
+        data.sourceCoverage is int && data.sourceCoverage >= 0 && data.sourceCoverage <= 10000 &&
+        isValidNumberRange(data.sentimentScore, -1, 1) &&
+        isOptStrList(data, 'strongestTopics', 15) &&
+        data.sampleData is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCompetitor(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.runId) &&
+        isStr(data.name, 1, 120) &&
+        data.mentionCount is int && data.mentionCount >= 0 && data.mentionCount <= 100000 &&
+        isValidNumberRange(data.shareOfVoice, 0, 100) &&
+        data.sourceCoverage is int && data.sourceCoverage >= 0 && data.sourceCoverage <= 10000 &&
+        isValidNumberRange(data.sentimentScore, -1, 1) &&
+        isOptStrList(data, 'strongestTopics', 15) &&
+        isOptStrList(data, 'contentOpportunities', 15) &&
+        data.sampleData is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidResearchQuestion(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.runId) &&
+        isStr(data.questionText, 3, 500) &&
+        data.searchIntent in ['informational', 'commercial', 'comparison', 'transactional', 'navigational'] &&
+        isStr(data.topicCategory, 1, 120) &&
+        isStr(data.targetBrand, 1, 120) &&
+        isOptStrList(data, 'competitorRefs', 20) &&
+        data.status in ['pending', 'analyzed', 'gap_identified', 'addressed'] &&
+        isOptStr(data, 'evidenceSummary', 2000) &&
+        data.evidenceCount is int && data.evidenceCount >= 0 && data.evidenceCount <= 10000 &&
+        data.sampleData is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSourceSignal(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.runId) &&
+        isStr(data.title, 1, 500) &&
+        isStr(data.url, 1, 1000) &&
+        isStr(data.domain, 1, 200) &&
+        isOptStr(data, 'publishedAt', 100) &&
+        data.provider in ['gdelt', 'sample_demo'] &&
+        isOptStr(data, 'language', 60) &&
+        isOptStr(data, 'sourceCountry', 100) &&
+        data.brandMentioned is bool &&
+        isOptStrList(data, 'mentionedCompetitors', 20) &&
+        isValidNumberRange(data.relevanceScore, 0, 100) &&
+        data.sentiment in ['positive', 'neutral', 'negative'] &&
+        isValidNumberRange(data.sentimentScore, -1, 1) &&
+        isOptStr(data, 'analysisNote', 1500) &&
+        data.sampleData is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVisibilityObservation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.runId) &&
+        isStr(data.label, 1, 100) &&
+        isStr(data.brandName, 1, 120) &&
+        isValidNumberRange(data.visibilityScore, 0, 100) &&
+        isValidNumberRange(data.shareOfVoice, 0, 100) &&
+        data.brandMentions is int && data.brandMentions >= 0 && data.brandMentions <= 100000 &&
+        data.competitorMentions is int && data.competitorMentions >= 0 && data.competitorMentions <= 100000 &&
+        data.sourceCount is int && data.sourceCount >= 0 && data.sourceCount <= 10000 &&
+        isValidNumberRange(data.sentimentScore, -1, 1) &&
+        isValidNumberRange(data.sourceDiversity, 0, 100) &&
+        isOptStr(data, 'topCompetitorName', 120) &&
+        (!('topCompetitorSov' in data) || isValidNumberRange(data.topCompetitorSov, 0, 100)) &&
+        isStr(data.methodologyVersion, 1, 40) &&
+        data.sampleData is bool &&
+        isValidTimestamp(data.observedAt) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContentDraft(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.runId) &&
+        data.draftType in ['seo_geo_article', 'faq', 'authoritative_guide'] &&
+        isStr(data.title, 1, 300) &&
+        isStr(data.targetKeyword, 1, 150) &&
+        isStr(data.searchIntent, 1, 80) &&
+        isOptStrList(data, 'outline', 20) &&
+        isStr(data.bodyMarkdown, 1, 30000) &&
+        isOptStrList(data, 'recommendedSourceUrls', 20) &&
+        isStr(data.aiDisclosure, 1, 500) &&
+        data.sampleData is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules (User-Isolated Multi-Tenancy) ---
+
+    match /research_runs/{runId} {
+      allow get: if isSignedIn() && isValidId(runId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(runId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'brandName', 'industry', 'status',
+          'visibilityScore', 'shareOfVoice', 'brandMentions', 'competitorMentions',
+          'sourceCount', 'questionCount', 'avgSentimentScore', 'sourceDiversityScore',
+          'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'brandName', 'websiteUrl', 'industry', 'targetMarket', 'country',
+          'competitors', 'targetKeywords', 'customQuestions', 'status', 'summary',
+          'visibilityScore', 'shareOfVoice', 'brandMentions', 'competitorMentions',
+          'sourceCount', 'questionCount', 'avgSentimentScore', 'sourceDiversityScore',
+          'contentGaps', 'geoRecommendations', 'sampleData', 'dataSourceNote',
+          'errorMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidResearchRun(incoming());
+      allow update: if isSignedIn() && isValidId(runId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidResearchRun(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'summary', 'visibilityScore', 'shareOfVoice', 'brandMentions',
+          'competitorMentions', 'sourceCount', 'questionCount', 'avgSentimentScore',
+          'sourceDiversityScore', 'contentGaps', 'geoRecommendations', 'dataSourceNote',
+          'errorMessage', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(runId) && existing().userId == request.auth.uid;
+    }
+
+    match /brands/{brandId} {
+      allow get: if isSignedIn() && isValidId(brandId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(brandId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'runId', 'name', 'mentionCount', 'shareOfVoice',
+          'sourceCoverage', 'sentimentScore', 'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'runId', 'name', 'websiteUrl', 'industry', 'targetMarket', 'country',
+          'mentionCount', 'shareOfVoice', 'sourceCoverage', 'sentimentScore',
+          'strongestTopics', 'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidBrand(incoming());
+      allow update: if isSignedIn() && isValidId(brandId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().runId == existing().runId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidBrand(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'mentionCount', 'shareOfVoice', 'sourceCoverage', 'sentimentScore',
+          'strongestTopics', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(brandId) && existing().userId == request.auth.uid;
+    }
+
+    match /competitors/{competitorId} {
+      allow get: if isSignedIn() && isValidId(competitorId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(competitorId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'runId', 'name', 'mentionCount', 'shareOfVoice',
+          'sourceCoverage', 'sentimentScore', 'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'runId', 'name', 'mentionCount', 'shareOfVoice',
+          'sourceCoverage', 'sentimentScore', 'strongestTopics',
+          'contentOpportunities', 'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidCompetitor(incoming());
+      allow update: if isSignedIn() && isValidId(competitorId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().runId == existing().runId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidCompetitor(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'mentionCount', 'shareOfVoice', 'sourceCoverage', 'sentimentScore',
+          'strongestTopics', 'contentOpportunities', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(competitorId) && existing().userId == request.auth.uid;
+    }
+
+    match /research_questions/{questionId} {
+      allow get: if isSignedIn() && isValidId(questionId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(questionId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'runId', 'questionText', 'searchIntent', 'topicCategory',
+          'targetBrand', 'status', 'evidenceCount', 'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'runId', 'questionText', 'searchIntent', 'topicCategory',
+          'targetBrand', 'competitorRefs', 'status', 'evidenceSummary',
+          'evidenceCount', 'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidResearchQuestion(incoming());
+      allow update: if isSignedIn() && isValidId(questionId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().runId == existing().runId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidResearchQuestion(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'questionText', 'searchIntent', 'topicCategory', 'competitorRefs',
+          'status', 'evidenceSummary', 'evidenceCount', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(questionId) && existing().userId == request.auth.uid;
+    }
+
+    match /source_signals/{signalId} {
+      allow get: if isSignedIn() && isValidId(signalId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(signalId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'runId', 'title', 'url', 'domain', 'provider',
+          'brandMentioned', 'relevanceScore', 'sentiment', 'sentimentScore',
+          'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'runId', 'title', 'url', 'domain', 'publishedAt', 'provider',
+          'language', 'sourceCountry', 'brandMentioned', 'mentionedCompetitors',
+          'relevanceScore', 'sentiment', 'sentimentScore', 'analysisNote',
+          'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSourceSignal(incoming());
+      allow update: if isSignedIn() && isValidId(signalId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().runId == existing().runId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidSourceSignal(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandMentioned', 'mentionedCompetitors', 'relevanceScore',
+          'sentiment', 'sentimentScore', 'analysisNote', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(signalId) && existing().userId == request.auth.uid;
+    }
+
+    match /visibility_observations/{observationId} {
+      allow get: if isSignedIn() && isValidId(observationId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(observationId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'runId', 'label', 'brandName', 'visibilityScore',
+          'shareOfVoice', 'brandMentions', 'competitorMentions', 'sourceCount',
+          'sentimentScore', 'sourceDiversity', 'methodologyVersion',
+          'sampleData', 'observedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'runId', 'label', 'brandName', 'visibilityScore',
+          'shareOfVoice', 'brandMentions', 'competitorMentions', 'sourceCount',
+          'sentimentScore', 'sourceDiversity', 'topCompetitorName', 'topCompetitorSov',
+          'methodologyVersion', 'sampleData', 'observedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidVisibilityObservation(incoming());
+      allow update: if isSignedIn() && isValidId(observationId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().runId == existing().runId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidVisibilityObservation(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'label', 'visibilityScore', 'shareOfVoice', 'brandMentions',
+          'competitorMentions', 'sourceCount', 'sentimentScore', 'sourceDiversity',
+          'topCompetitorName', 'topCompetitorSov', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(observationId) && existing().userId == request.auth.uid;
+    }
+
+    match /content_drafts/{draftId} {
+      allow get: if isSignedIn() && isValidId(draftId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(draftId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll([
+          'userId', 'runId', 'draftType', 'title', 'targetKeyword',
+          'searchIntent', 'bodyMarkdown', 'aiDisclosure', 'sampleData',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'runId', 'draftType', 'title', 'targetKeyword',
+          'searchIntent', 'outline', 'bodyMarkdown', 'recommendedSourceUrls',
+          'aiDisclosure', 'sampleData', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidContentDraft(incoming());
+      allow update: if isSignedIn() && isValidId(draftId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().runId == existing().runId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidContentDraft(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'targetKeyword', 'searchIntent', 'outline', 'bodyMarkdown',
+          'recommendedSourceUrls', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(draftId) && existing().userId == request.auth.uid;
+    }
+  }
+}

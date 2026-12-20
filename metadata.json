@@ -1,0 +1,6 @@
+{
+  "name": "Pilgrim GEO",
+  "description": "GEO Visibility Engine with Firestore persistence, Gemini AI analysis via Firebase AI Logic, GDELT news evidence tracking, transparent share-of-voice scoring, and CSV/Markdown report exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
